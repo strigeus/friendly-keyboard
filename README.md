@@ -74,7 +74,9 @@ The scripts in `Model` train one on your FluidVoice dictations: `prepare.py` (le
 | `Sources/Output.swift` | sends keys, sticky modifiers |
 | `Sources/Extras.swift`, `RemoteDictation.swift` | the extras |
 
-Checks, run with the program in `build/Friendly Keyboard.app/Contents/MacOS`; none of them types into other apps: `--selftest`, `--lifecycle` (shows the keyboard briefly), `--stress`, `--perf`, `--suggest "Can you he"`, `--snapshot out.png --two --compact`.
+`./check.sh` builds the app and runs the tests. [MAINTAINING.md](MAINTAINING.md) tells how to make and upload a change safely.
+
+Single checks, run with the program in `build/Friendly Keyboard.app/Contents/MacOS`; none of them types into other apps: `--selftest`, `--lifecycle` (shows the keyboard briefly), `--stress`, `--perf`, `--suggest "Can you he"`, `--snapshot out.png --two --compact`.
 
 The app uses a private part of macOS for the trackpad extra, so it cannot be in the App Store.
 

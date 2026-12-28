@@ -11,3 +11,6 @@ learned.json
 *.npz
 training/
 adapters/
+
+# Words that must never be published, used by check.sh
+.private-words
