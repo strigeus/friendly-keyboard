@@ -32,7 +32,7 @@ run "American" --selftest -keyShape ansi -editingKeys NO &
 wait
 for f in "$T"/*.exit; do
     n=${${f:t}%.exit}
-    if [[ $(<"$f") == 0 ]] && ! grep -q "^FAIL" "$T/$n"; then echo "✓ $n"; else bad "$n"; grep "FAIL" "$T/$n" || tail -5 "$T/$n"; fi
+    if [[ $(<"$f") == 0 ]] && ! grep -q "^FAIL" "$T/$n"; then echo "✓ $n"; grep "^skip" "$T/$n"; else bad "$n"; grep "FAIL" "$T/$n" || tail -5 "$T/$n"; fi
 done
 if [[ $1 != --ci ]]; then
     run "speed" --stress; grep -q "same answers" "$T/speed" && echo "✓ $(grep 'main thread wait' "$T/speed")" || bad "speed"

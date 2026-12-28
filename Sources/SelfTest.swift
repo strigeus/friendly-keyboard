@@ -327,13 +327,13 @@ enum SelfTest {
         if Set(["de", "fr"]).isSubset(of: Set(Language.available)) {
             lang.languages = [.english, Language("de"), Language("fr")]
             check("other languages are told apart", inWindow("x", "Ich glaube, dass wir morgen nicht kommen können ") + " " + inWindow("y", "Je pense que nous allons partir demain matin ") + " " + inWindow("z", "I think that we should leave tomorrow "), "de fr en")
-            // macOS may still be loading the dictionary the first time
-            var german = false
-            for _ in 0..<20 where !german {
-                german = lang.completions(TypingContext("Ich möchte morgen nach Hau")).contains { $0.lowercased() == "hause" }
-                if !german { RunLoop.main.run(until: Date() + 0.25) }
+            // macOS fetches the words of a language when it is first used, and until then it knows none to offer.
+            func offered() -> Bool {
+                (NSSpellChecker.shared.completions(forPartialWordRange: NSRange(location: 0, length: 3), in: "Hau", language: "de", inSpellDocumentWithTag: 0) ?? []).contains { $0.lowercased() == "hause" }
             }
-            check("German words are completed", "\(german)", "true")
+            for _ in 0..<20 where !offered() { RunLoop.main.run(until: Date() + 0.25) }
+            if offered() { check("German words are completed", "\(lang.completions(TypingContext("Ich möchte morgen nach Hau")).contains { $0.lowercased() == "hause" })", "true") }
+            else { print("skip German words are completed: macOS has no German words here yet") }
             lang.languages = [.english, .swedish]
         }
         check("counters in titles are ignored", "\(TextTracker.windowName("(3) Anna – Chat") == TextTracker.windowName("(12) Anna – Chat"))", "true")

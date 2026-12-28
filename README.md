@@ -28,7 +28,7 @@ If you cannot type without an on-screen keyboard, keep Apple's own keyboard open
 
 After building again, macOS may forget the permission unless you have a signing certificate in Xcode. Then remove Friendly Keyboard from the Accessibility list and add it again.
 
-It has been used daily on one Mac with Apple silicon and a Swedish keyboard. Intel Macs, older versions of macOS and American keyboards have not been tried. Please report what you find.
+It has been used daily on one Mac with Apple silicon and a Swedish keyboard. The automatic checks also build and test it on Intel and on macOS 15 and 26, but nobody has used it there yet, or on an American keyboard. Please report what you find.
 
 ## Using it
 
@@ -56,7 +56,7 @@ All of these start turned off, except the clipboard key. They are under ••�
 
 ## Suggestions and language models
 
-Suggestions come from the spell checker of macOS, small word lists for English and Swedish, and what the keyboard learns from you. Other languages have no word list yet; contributions to `Sources/WordData.swift` are welcome.
+Suggestions come from the spell checker of macOS, small word lists for English and Swedish, and what the keyboard learns from you. Other languages have no word list yet, and macOS may need a while to fetch its own words the first time a language is used; contributions to `Sources/WordData.swift` are welcome.
 
 For better suggestions, the keyboard can use a language model that runs on your Mac. This is for technical users so far: it needs Apple silicon, Homebrew's `mlx-lm`, and a Gemma model in MLX format in `~/Library/Application Support/Friendly Keyboard/model`. No model is included.
 
