@@ -1,0 +1,13 @@
+.DS_Store
+build/
+__pycache__/
+*.pyc
+
+# Never publish personal data
+learned.json
+*.jsonl
+*.sqlite3*
+*.safetensors
+*.npz
+training/
+adapters/

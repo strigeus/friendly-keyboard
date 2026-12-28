@@ -1,0 +1,13 @@
+fine_tune_type: lora
+optimizer: adamw
+batch_size: 16
+max_seq_length: 256
+num_layers: 16
+learning_rate: 3e-4
+lr_schedule: {name: cosine_decay, warmup: 30, arguments: [3e-4, 700, 1e-5]}
+lora_parameters: {rank: 32, scale: 2.0, dropout: 0.05}
+steps_per_report: 10
+steps_per_eval: 200
+val_batches: 6
+save_every: 100
+seed: 1
