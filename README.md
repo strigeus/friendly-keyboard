@@ -17,14 +17,25 @@ It looks and works like the Accessibility Keyboard of macOS, with larger text, b
 
 ## Install
 
-There is no ready-made download yet, so you build it on your own Mac. You need macOS 14 or later, and Xcode or its command line tools. Get those by running `xcode-select --install` in Terminal.
+You need macOS 14 or later. If you cannot type without an on-screen keyboard, keep Apple's own keyboard open until this one works (System Settings > Accessibility > Keyboard).
+
+### Download, for Macs with Apple silicon (M1 or later)
+
+1. Get the zip file from [Releases](https://github.com/strigeus/friendly-keyboard/releases/latest) and unpack it.
+2. Move Friendly Keyboard to Applications and open it.
+3. macOS stops it the first time, because the app is not registered with Apple. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. Only do this if you trust the project; you can also build the app yourself from the code, as below.
+4. Follow the Getting Started window. macOS asks you to allow the app under **System Settings > Privacy & Security > Accessibility**; without that it cannot type.
+
+After installing a newer version, macOS may forget that permission. Then remove Friendly Keyboard from the Accessibility list and add it again. The version you have is shown at the top of Settings.
+
+### Build it yourself
+
+This works on Intel Macs too. You need Xcode or its command line tools. Get those by running `xcode-select --install` in Terminal.
 
 1. Download this project (Code > Download ZIP) and unpack it.
 2. In Terminal, go to the folder and run `./build.sh`.
 3. Move `build/Friendly Keyboard.app` to Applications and open it.
-4. Follow the Getting Started window. macOS asks you to allow the app under **System Settings > Privacy & Security > Accessibility**; without that it cannot type.
-
-If you cannot type without an on-screen keyboard, keep Apple's own keyboard open until this one works (System Settings > Accessibility > Keyboard).
+4. Follow the Getting Started window and allow the app to type, as above.
 
 After building again, macOS may forget the permission unless you have a signing certificate in Xcode. Then remove Friendly Keyboard from the Accessibility list and add it again.
 

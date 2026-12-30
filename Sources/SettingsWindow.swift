@@ -233,7 +233,10 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 10) {
                 Image(systemName: "keyboard.fill").font(.system(size: 14)).foregroundStyle(.white).frame(width: 28, height: 28).background(Color.accentColor, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                Text("Friendly Keyboard").font(.system(size: 14.5, weight: .semibold))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Friendly Keyboard").font(.system(size: 14.5, weight: .semibold))
+                    Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown")").font(.system(size: 12)).foregroundStyle(.secondary)
+                }
             }.padding(.leading, 8).padding(.bottom, 16)
             ForEach(SettingsPage.allCases) { p in
                 Button { model.page = p } label: {
