@@ -15,7 +15,7 @@ final class WelcomeWindow: NSObject {
         if window == nil { build() }
         refresh()
         NSApp.activate(ignoringOtherApps: true)
-        if window?.isVisible != true { window?.center() }
+        if window?.isVisible != true { window?.placeBesideKeyboard() }
         window?.makeKeyAndOrderFront(nil)
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] t in
@@ -44,10 +44,10 @@ final class WelcomeWindow: NSObject {
         let stack = NSStackView(views: [
             text("Welcome to Friendly Keyboard", 22, .bold), line(),
             text("1. Allow typing", 16, .semibold), access, allow, state, line(),
-            text("2. Make it yours", 16, .semibold), button("Suggestion languages…") { [unowned self] in controller.languageWindow.show() }, shapeLine, learn,
+            text("2. Make it yours", 16, .semibold), button("Suggestion languages…") { [unowned self] in controller.openSettings(.languages) }, shapeLine, learn,
             text("Learned words are stored only on this Mac, and nothing is recorded in password fields.", 13), line(),
             text("Good to know", 16, .semibold),
-            text("• Drag the four-arrow handle in the upper left corner to move the keyboard.\n• The ••• button holds all settings, such as text size and which keys are shown.\n• If the keyboard is hidden, rest the mouse in the top left corner of the screen for 3 seconds."),
+            text("• Drag the four-arrow handle in the upper left corner to move the keyboard.\n• Click ••• and then Settings… to change things such as text size and which keys are shown.\n• If the keyboard is hidden, rest the mouse in the top left corner of the screen for a second."),
             button("Done") { [unowned self] in window?.close() }])
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
         stack.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)

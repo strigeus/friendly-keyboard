@@ -11,9 +11,9 @@ It looks and works like the Accessibility Keyboard of macOS, with larger text, b
 - **Suggests words** from what you have written so far, in two rows, in up to 35 languages. Several languages can be on at once, and each window keeps to its own.
 - **Forgives near misses:** if you hit the key next to the right one, the right word is still suggested.
 - **Text size** of keys and suggestions can be changed separately.
-- **A row of editing keys:** cut, copy, paste, undo, delete word and more. ••• > Edit Keys… moves, removes and adds keys, or makes keys for your own shortcuts, using clicks only.
+- **A row of editing keys:** cut, copy, paste, undo, delete word and more. ••• > Settings… > Keys > Edit Keys… moves, removes and adds keys, or makes keys for your own shortcuts, using clicks only.
 - **European and American key shapes**, and whatever keyboard layout is active on the Mac.
-- **Panels** made in Apple's Panel Editor can be used under ••• > Custom Panels.
+- **Panels** made in Apple's Panel Editor can be used under ••• > Settings… > Keys.
 
 ## Install
 
@@ -32,10 +32,15 @@ It has been used daily on one Mac with Apple silicon and a Swedish keyboard. The
 
 ## Using it
 
-- **Move** it with the four-arrow handle in the upper left corner. Everything else is under •••.
-- **Function keys** appear while fn is on. A second click on fn shows brightness, media and volume. They can always be shown under ••• > Toolbars.
+- **Move** it with the four-arrow handle in the upper left corner. The ••• button has the most used choices, and Settings… there has all of them.
+- **Function keys** appear while fn is on. A second click on fn shows brightness, media and volume. They can always be shown under ••• > Settings… > Keys.
 - **A suggestion adds a space**, so you can click the next one at once. ↶ takes the last suggestion back.
-- **Hidden keyboard:** rest the mouse in the top left corner of the screen for 3 seconds, or open the app again.
+- **The menu** opens with ••• or a right-click anywhere on the keyboard. **Minimize** is at the top.
+- **Minimized keyboard:** point at the small, faint bar to open it. The bar disappears while the mouse is still, so it is out of the way during a film, and comes back when the mouse moves.
+- **Auto-Hide** in the ••• menu minimizes the keyboard a few seconds after the mouse has left it. Choose how many under ••• > Settings… > General.
+- **Hide when scrolling**, in the same place, minimizes it when you scroll with two fingers on the trackpad.
+- **Hide Keyboard** leaves it running in the background. **Quit** stops it, and the Mac extras with it.
+- **Hidden keyboard:** press ⌃⌥K, click the keyboard icon that appears in the menu bar, rest the mouse in the top left corner of the screen for a second, or open the app again. You can also choose a trackpad gesture, such as a tap with four fingers. The gesture and the hotkey are under ••• > Settings… > General.
 
 ## Privacy
 
@@ -47,7 +52,7 @@ Everything stays on your Mac; the app itself makes no network connections.
 
 ## Extras
 
-All of these start turned off, except the clipboard key. They are under ••• > Mac Extras.
+All of these start turned off, except the clipboard key. They are under ••• > Settings…, on the pages Mac Extras and Windows App.
 
 - **End Trackpad Drags at Once:** no delay when the fingers lift after a drag.
 - **Move Files in Finder with ⌘X and ⌘V.**

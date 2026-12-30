@@ -22,8 +22,8 @@ final class Settings {
             "showSuggestions": true, "showFunctionKeys": false,
             "autoSpace": true,       // not taken from Apple's keyboard: without it a space is needed between two suggestions
             "autoCapitalize": false, "learn": true, "emoji": false,
-            "rightClick": system?.object(forKey: "virtualKeyboardUseRightClick") as? Bool ?? false,
-            "languages": Language.matching(Locale.preferredLanguages, in: Language.available), "panelID": "", "cornerReveal": true, "titleMark": true, "phrases": true, "twoLines": true, "compactTitle": true, "windowLanguage": true, "nearMisses": true, "welcomed": false, "dragRelease": false, "editingKeys": true, "largeArrows": false, "menuBarIcon": false, "remoteDictation": false, "clipboardKey": true, "cutAndMove": false,
+            "rightClick": false,       // not taken from Apple's keyboard: a right-click opens the menu
+            "languages": Language.matching(Locale.preferredLanguages, in: Language.available), "panelID": "", "cornerReveal": true, "hoverOpen": true, "autoHide": false, "scrollHide": false, "shrinkDelay": 3.0, "titleMark": true, "phrases": true, "twoLines": true, "compactTitle": true, "windowLanguage": true, "nearMisses": true, "welcomed": false, "dragRelease": false, "editingKeys": true, "largeArrows": false, "menuBarIcon": false, "remoteDictation": false, "clipboardKey": true, "cutAndMove": false,
         ])
     }
     // Read hundreds of times per redraw, and preferences are slow, so values are kept in memory.
@@ -42,6 +42,15 @@ final class Settings {
     var opacity: CGFloat { get { num("opacity") } set { set(Double(min(1, max(0.3, newValue))), "opacity") } }
     var fadeOpacity: CGFloat { get { num("fadeOpacity") } set { set(Double(newValue), "fadeOpacity") } }
     var fadeDelay: Double { get { d.double(forKey: "fadeDelay") } set { set(newValue, "fadeDelay") } }
+    /// The trackpad gesture that brings the keyboard up.
+    var showGesture: TrackpadGesture { get { TrackpadGesture(rawValue: d.string(forKey: "showGesture") ?? "") ?? .none } set { set(newValue.rawValue, "showGesture") } }
+    /// The key combinations that bring the keyboard back, from the start Control-Option-K.
+    var hotKeys: [HotKey.Combo] {
+        get { (d.array(forKey: "hotKeys") as? [[Int]]).map { $0.filter { $0.count == 2 }.map { HotKey.Combo(key: $0[0], modifiers: $0[1]) } } ?? [.start] }
+        set { set(newValue.map { [$0.key, $0.modifiers] }, "hotKeys") }
+    }
+    /// Seconds before the keyboard hides after the mouse has left.
+    var shrinkDelay: Double { get { min(60, max(1, d.double(forKey: "shrinkDelay"))) } set { set(newValue, "shrinkDelay") } }
     var panelID: String { get { d.string(forKey: "panelID") ?? "" } set { set(newValue, "panelID") } }
     var languages: [String] {
         get { let l = (d.stringArray(forKey: "languages") ?? []).filter(Language.available.contains); return l.isEmpty ? ["en"] : l }
@@ -65,5 +74,5 @@ final class Settings {
         set { if let v = newValue { d.set(NSStringFromPoint(v), forKey: "origin") } }
     }
     subscript(_ flag: Flag) -> Bool { get { if let v = flags[flag] { return v }; let v = d.bool(forKey: flag.rawValue); flags[flag] = v; return v } set { set(newValue, flag.rawValue) } }
-    enum Flag: String { case fadeEnabled, darkTheme, showSuggestions, showFunctionKeys, autoSpace, autoCapitalize, learn, emoji, rightClick, cornerReveal, titleMark, phrases, twoLines, windowLanguage, nearMisses, compactTitle, dragRelease, cutAndMove, editingKeys, largeArrows, menuBarIcon, remoteDictation, clipboardKey, welcomed }
+    enum Flag: String { case fadeEnabled, darkTheme, showSuggestions, showFunctionKeys, autoSpace, autoCapitalize, learn, emoji, rightClick, cornerReveal, hoverOpen, autoHide, scrollHide, titleMark, phrases, twoLines, windowLanguage, nearMisses, compactTitle, dragRelease, cutAndMove, editingKeys, largeArrows, menuBarIcon, remoteDictation, clipboardKey, welcomed }
 }

@@ -28,7 +28,10 @@ run standard --selftest &
 run "one line" --selftest -twoLines NO &
 run "title bar and function keys" --selftest -compactTitle NO -showFunctionKeys YES &
 run "American" --selftest -keyShape ansi -editingKeys NO &
-[[ $1 != --ci ]] && run "windows and menus" --lifecycle &
+# This one opens real windows. They are not drawn, but it still waits until nobody has used the Mac for three minutes.
+idle=$(( $(ioreg -c IOHIDSystem | awk '/HIDIdleTime/{print $NF; exit}') / 1000000000 ))
+live=0; [[ $1 != --ci ]] && (( idle > 180 )) && live=1
+[[ $live == 1 ]] && run "windows and menus" --lifecycle -autoHide YES -hoverOpen YES &
 wait
 for f in "$T"/*.exit; do
     n=${${f:t}%.exit}
@@ -37,5 +40,6 @@ done
 if [[ $1 != --ci ]]; then
     run "speed" --stress; grep -q "same answers" "$T/speed" && echo "✓ $(grep 'main thread wait' "$T/speed")" || bad "speed"
 fi
+[[ $1 != --ci && $live == 0 ]] && echo "- windows and menus: NOT tested, because the Mac is in use. Run this again when it is not."
 [[ $fail == 0 ]] && echo "All good." || echo "Something needs attention."
 exit $fail

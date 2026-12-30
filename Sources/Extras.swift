@@ -15,7 +15,7 @@ enum DragRelease {
         guard let create = dlsym(lib, "MTDeviceCreateDefault"), let register = dlsym(lib, "MTRegisterContactFrameCallback"), let begin = dlsym(lib, "MTDeviceStart"),
               let d = unsafeBitCast(create, to: (@convention(c) () -> UnsafeMutableRawPointer?).self)() else { return false }
         device = d
-        unsafeBitCast(register, to: (@convention(c) (UnsafeMutableRawPointer, Callback) -> Void).self)(d) { _, _, fingers, _, _ in DragRelease.frame(fingers: fingers); return 0 }
+        unsafeBitCast(register, to: (@convention(c) (UnsafeMutableRawPointer, Callback) -> Void).self)(d) { _, list, fingers, time, _ in DragRelease.frame(fingers: fingers); GestureReader.frame(list, fingers, time); return 0 }
         _ = unsafeBitCast(begin, to: (@convention(c) (UnsafeMutableRawPointer, Int32) -> Int32).self)(d, 0)
         return true
     }
@@ -105,7 +105,8 @@ enum Extras {
     static func apply() {
         guard active else { return }
         DragRelease.enabled = Settings.shared[.dragRelease]
-        if DragRelease.enabled { DragRelease.start() }
+        GestureReader.wanted = Settings.shared.showGesture
+        if DragRelease.enabled || GestureReader.wanted != .none { DragRelease.start() }
         RemoteDictation.shared.enabled = Settings.shared[.remoteDictation]
         RemoteDictation.shared.start(); RemoteDictation.shared.update()
         CutAndMove.shared.enabled = Settings.shared[.cutAndMove]

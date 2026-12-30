@@ -40,9 +40,14 @@ func runTool(_ args: [String]) -> Bool {
             v.cacheDisplay(in: v.bounds, to: r); try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: args[2] + "/" + name))
         }
         let e = RowEditor(); e.build(); e.fillKeys(); e.refresh(); draw(e.window!.contentView!, "editor.png")
+        let bar = MiniView(restore: {}, entered: {}); bar.frame.size = MiniView.size; draw(bar, "bar.png")
         let c = Controller()
         for ok in [false, true] { let w = WelcomeWindow(controller: c); w.isTrusted = { ok }; w.build(); w.refresh(); draw(w.window!.contentView!, "welcome\(ok ? 2 : 1).png"); print(w.stateText) }
-        let l = LanguageWindow(); l.prepare(); draw(l.picture!, "languages.png")
+        let w = c.settingsWindow; w.build(); w.model.refresh()
+        for p in SettingsPage.allCases {
+            w.model.page = p
+            RunLoop.main.run(until: Date() + 0.3); draw(w.window!.contentView!, "settings-\(p.rawValue).png")
+        }
     case "--suggest":
         // Uses an empty personal model, so results do not depend on what has been learned.
         let engine = SuggestionEngine(model: PersonalModel())
@@ -56,7 +61,7 @@ func runTool(_ args: [String]) -> Bool {
         }
     case "--lifecycle":
         // Presses close and minimize, and moves the keyboard away, then holds a pretend mouse in the corner.
-        NSApplication.shared.setActivationPolicy(.accessory); Extras.allowed = false
+        NSApplication.shared.setActivationPolicy(.accessory); Extras.allowed = false; KeyboardPanel.invisible = true
         let saved = Settings.shared.frameOrigin, delegate = AppDelegate()
         NSApplication.shared.delegate = delegate
         var c: Controller { delegate.controller }
@@ -67,11 +72,41 @@ func runTool(_ args: [String]) -> Bool {
             func say(_ n: String, _ ok: Bool) { print(ok ? "ok  " : "FAIL", n) }
             say("shown at start", c.window.isVisible)
             c.closePressed(); run(1.5); say("close hides and keeps running", !c.window.isVisible && NSApp.isRunning)
-            corner(2.8); say("under three seconds does nothing", !c.window.isVisible)
+            corner(0.8); say("under a second does nothing", !c.window.isVisible)
             corner(3.2); run(0.2); say("corner shows it again", c.window.isVisible)
-            say("no icon in the menu bar unless chosen", (delegate.status == nil) == !Settings.shared[.menuBarIcon])
-            c.closePressed(); run(0.2); _ = delegate.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false); run(0.2); say("opening the app again shows it", c.window.isVisible)
+            say("no icon in the menu bar unless chosen", delegate.wantsStatusItem == Settings.shared[.menuBarIcon])
+            c.closePressed(); run(0.2); say("an icon while hidden", delegate.wantsStatusItem); _ = delegate.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false); run(0.2); say("opening the app again shows it", c.window.isVisible)
             c.minimizePressed(); run(0.2); corner(3.2); run(0.2); say("corner restores minimized", c.window.isVisible)
+            // Clicks in the settings window, which is see-through and behind everything, with settings of its own.
+            let suite = "friendly-keyboard-test-\(getpid())", own = Settings(defaults: UserDefaults(suiteName: suite)!)
+            let sw = SettingsWindow(controller: c, settings: own); sw.build(); let win = sw.window!; win.alphaValue = 0; win.ignoresMouseEvents = true; win.orderBack(nil); run(0.3)
+            func click(_ x: CGFloat, _ y: CGFloat) {
+                for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    win.sendEvent(NSEvent.mouseEvent(with: t, location: NSPoint(x: x, y: win.contentView!.bounds.height - y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: win.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+                    run(0.1)
+                }
+            }
+            let c1 = own[.cornerReveal]; click(300, 172); let c2 = own[.cornerReveal]; click(745, 172); let c3 = own[.cornerReveal]
+            say("a settings row and its switch can be clicked (\(c1) \(c2) \(c3))", c1 != c2 && c1 == c3)
+            click(100, 155); let shown = sw.model.page; let z = own.zoom; click(711, 169); win.orderOut(nil)
+            say("settings pages and the size buttons work (\(shown.rawValue), \(Int(own.zoom * 100 - z * 100)))", shown == .appearance && abs(own.zoom - z - 0.1) < 0.001)
+            UserDefaults.standard.removePersistentDomain(forName: suite)
+            c.show(); c.scrolled(by: 30, phase: .began, glides: false); say("two-finger scrolling minimizes", !c.window.isVisible && c.mini!.isVisible); c.show()
+            // A pretend mouse on the minimized keyboard, then away from it.
+            let realMouse = c.mouse; var at = NSPoint(x: -9999, y: -9999); c.mouse = { (at, false) }
+            c.window.setFrameOrigin(NSPoint(x: 300, y: 300)); let was = c.window.frame
+            c.minimizePressed(); run(1); say("minimized stays small and gets faint", !c.window.isVisible && c.mini!.isVisible && abs(c.mini!.alphaValue - BarFader.faint) < 0.01)
+            run(3); say("the small bar disappears while the mouse is still", c.mini!.isVisible && c.mini!.alphaValue < 0.01)
+            func onBar() -> NSPoint { NSPoint(x: c.mini!.frame.midX, y: c.mini!.frame.midY) }
+            at = onBar(); run(0.7); say("mouse on it opens it in place", c.window.isVisible && !c.mini!.isVisible && c.window.frame == was)
+            let t0 = ProcessInfo.processInfo.systemUptime; c.view.ignoreClicks(in: c.mini!.frame, until: t0 + 0.6)
+            say("a click meant for the bar presses nothing", c.view.ignores(at, now: t0) && !c.view.ignores(at, now: t0 + 1) && !c.view.ignores(NSPoint(x: was.maxX - 5, y: was.minY + 5), now: t0))
+            at = NSPoint(x: -9999, y: -9999); run(c.settings.shrinkDelay - 0.8); say("still open just after the mouse left", c.window.isVisible)
+            run(1.6); say("shrinks after the chosen time", !c.window.isVisible && c.mini!.isVisible)
+            c.mini!.setFrameOrigin(NSPoint(x: 420, y: 560)); at = onBar(); run(0.7)
+            say("opens where the bar was dragged", c.window.isVisible && c.window.frame.contains(at) && abs(c.window.frame.minX - 420) < 1)
+            let post = c.output.sink; c.output.sink = { _ in }; c.output.press(.shift); at = NSPoint(x: -9999, y: -9999); run(c.settings.shrinkDelay + 0.8); say("stays while a modifier key is on", c.window.isVisible)
+            c.output.releaseAll(); c.output.sink = post; c.show(); run(c.settings.shrinkDelay + 0.6); say("opened another way it stays", c.window.isVisible); c.mouse = realMouse
             c.window.setFrameOrigin(NSPoint(x: 9000, y: -4000)); run(0.2); corner(3.2); run(0.2)
             say("corner brings back from outside", Controller.visiblePart(c.window.frame, screens: [NSScreen.screens[0].frame]) > 0.98)
             // A suggestion clicked right after a letter must use that letter. Nothing is typed into other apps here.
@@ -133,8 +168,9 @@ func runTool(_ args: [String]) -> Bool {
             say("nothing twice, old or for another app", typed.isEmpty)
             c.tracker.reset(); c.tracker.takeBack(0, "Before.")          // a real click during the test may have cleared it
             dictate("d", "Next one."); run(0.6); say("the next one is kept apart (\"\(typed)\")", typed == " Next one.")
+            c.tracker.reset(); c.tracker.takeBack(0, "Before.")
             typed = ""; r.modifiersHeld = { true }; dictate("e", "Held"); run(0.4); let early = typed; r.modifiersHeld = { false }; run(0.5)
-            say("waits until modifier keys are released", early.isEmpty && typed == " Held")
+            say("waits until modifier keys are released (\"\(early)\", \"\(typed)\")", early.isEmpty && typed == " Held")
             typed = ""; dictate("f", String(repeating: "long ", count: 400)); run(0.4); isRemote = false; r.update(); run(0.2); let cut = typed.count; run(0.4)
             say("stops when another app comes to the front (\(cut) typed)", cut > 0 && cut < 2000 && typed.count == cut)
             isRemote = true; typed = ""; c.output.sink = read; c.output.insert("Då så "); say("suggestions use real keys there", typed == "Då så ")
@@ -153,27 +189,11 @@ func runTool(_ args: [String]) -> Bool {
             r.enabled = false; RemoteText.isFront = frontCheck; run(0.2); sqlite3_close(h)
             for x in ["", "-wal", "-shm"] { unlink(r.file + x) }
             c.output.sink = real; c.tracker.reset()
-            // Opens the real menu with the keyboard at the bottom of the screen and looks at where it landed.
+            // Where the real menu would open with the keyboard at the bottom of the screen.
             let v = NSScreen.screens[0].visibleFrame
             c.window.setFrameOrigin(NSPoint(x: v.midX, y: v.minY)); run(0.2)
-            var menuFrame: NSRect?
-            // A click anywhere on the Mac closes a menu, so it may take more than one try.
-            for attempt in 1...3 where menuFrame == nil {
-                let look = Timer(timeInterval: 0.6, repeats: false) { _ in
-                    let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
-                    let own = list.filter { $0[kCGWindowOwnerPID as String] as? Int32 == getpid() }.compactMap { CGRect(dictionaryRepresentation: $0[kCGWindowBounds as String] as! CFDictionary) }
-                    menuFrame = own.filter { abs($0.width - c.window.frame.width) > 1 && $0.height > 150 }.first
-                    if menuFrame == nil { print("windows seen:", own, "menu open:", c.openMenu != nil, "keyboard:", c.window.frame) }
-                    c.openMenu?.cancelTrackingWithoutAnimation()
-                }
-                RunLoop.main.add(look, forMode: .eventTracking); RunLoop.main.add(look, forMode: .common)
-                let opened = Date()
-                c.optionsPressed(from: NSRect(x: c.view.bounds.width - 28, y: 3, width: 27, height: 27))
-                look.invalidate()
-                if menuFrame == nil { print("     menu closed after \(Int(Date().timeIntervalSince(opened) * 1000)) ms, try \(attempt)"); run(0.5) }
-            }
-            let bottom = menuFrame.map { NSScreen.screens[0].frame.maxY - $0.maxY }
-            say("menu is above the Dock (menu bottom \(bottom.map { "\($0)" } ?? "not seen"), Dock top \(v.minY))", (bottom ?? -1) >= v.minY)
+            let menu = c.optionsMenu(), spot = c.place(menu, from: NSRect(x: c.view.bounds.width - 28, y: 3, width: 27, height: 27)), bottom = spot.map { $0.origin.y - $0.reach } ?? -1
+            say("menu is above the Dock (\(menu.numberOfItems) items, bottom \(bottom), Dock top \(v.minY))", bottom >= v.minY && menu.size.height > 80)
             if let saved { Settings.shared.frameOrigin = saved } else { UserDefaults.standard.removeObject(forKey: "origin") }
             c.engine.stop(); exit(0)
         }

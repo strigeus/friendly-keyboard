@@ -12,7 +12,7 @@ For whoever changes the project, people and AI assistants alike.
 ## A change
 
 1. Change the code and add a test for it, in `Sources/SelfTest.swift` or the `--lifecycle` part of `Sources/Tools.swift`.
-2. Run `./check.sh`. It builds the app, runs the tests and looks for private information. Put words of your own that must never be published in `.private-words`, one per line; that file is not uploaded.
+2. Run `./check.sh`. It builds the app, runs the tests and looks for private information. Put words of your own that must never be published in `.private-words`, one per line; that file is not uploaded. The test of windows and menus only runs when nobody has used the Mac for three minutes; the script says so if it was left out, and then it should be run again later.
 3. Restart the keyboard and use it for a day or so.
 4. Read the whole difference (`git diff`) before uploading. The script finds known words, not everything that is private.
 5. Commit with an email address that may be public, such as the private one from GitHub, and push. History stays, so a mistake cannot simply be taken back.

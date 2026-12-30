@@ -96,7 +96,7 @@ final class RowEditor: NSObject {
         if window == nil { build() }
         fillKeys(); refresh()
         NSApp.activate(ignoringOtherApps: true)
-        if window?.isVisible != true { window?.center() }
+        if window?.isVisible != true { window?.placeBesideKeyboard() }
         window?.makeKeyAndOrderFront(nil)
     }
     // MARK: Changes
@@ -189,38 +189,4 @@ final class RowEditor: NSObject {
         problem.stringValue = room ? "Without a label, the key shows the shortcut itself." : "The row is full. Remove a key to add another."
         window.setContentSize(window.contentView!.fittingSize)
     }
-}
-
-/// Every language this Mac can check, as large checkboxes.
-final class LanguageWindow: NSObject {
-    private var window: NSWindow?, boxes: [(String, NSButton)] = []
-    func show() {
-        if window == nil { build() }
-        refresh()
-        NSApp.activate(ignoringOtherApps: true)
-        window?.center(); window?.makeKeyAndOrderFront(nil)
-    }
-    private func refresh() { let l = Settings.shared.languages; for (c, b) in boxes { b.state = l.contains(c) ? .on : .off } }
-    func build() {
-        let chosen = Settings.shared.languages.map { Language($0) }
-        let all = Language.offered + chosen.filter { !Language.offered.contains($0) }
-        boxes = all.map { l in
-            let b = ActionButton(checkbox: l.name) { [weak self] in Settings.shared.toggleLanguage(l.code); self?.refresh() }
-            b.controlSize = .large; b.font = .systemFont(ofSize: 14); return (l.code, b)
-        }
-        let rows = (boxes.count + 2) / 3
-        let columns = NSStackView(views: stride(from: 0, to: boxes.count, by: rows).map { i in
-            let s = NSStackView(views: boxes[i..<min(i + rows, boxes.count)].map(\.1)); s.orientation = .vertical; s.alignment = .leading; s.spacing = 10; return s
-        }); columns.alignment = .top; columns.spacing = 28
-        let note = NSTextField(wrappingLabelWithString: "Choose the languages you write in. One to three work best. English and Swedish have built-in word lists; the others use the dictionaries of macOS and what the keyboard learns from you.")
-        note.font = .systemFont(ofSize: 14); note.preferredMaxLayoutWidth = 560
-        let stack = NSStackView(views: [note, columns]); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 18
-        stack.edgeInsets = NSEdgeInsets(top: 22, left: 24, bottom: 22, right: 24)
-        let w = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        stack.widthAnchor.constraint(equalToConstant: 608).isActive = true
-        w.title = "Suggestion Languages"; w.isReleasedWhenClosed = false; w.contentView = stack; w.setContentSize(stack.fittingSize)
-        window = w
-    }
-    func prepare() { build(); refresh() }
-    var picture: NSView? { window?.contentView }
 }

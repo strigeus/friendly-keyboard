@@ -187,7 +187,7 @@ enum SelfTest {
         view.offer(["other"], typed: "", atOnce: false); probe.words = []; mouse(aim.0, aim.1); check("a word that changed just before the click", probe.words.joined(), "first")
         mouse(aim.0, aim.1); check("a shaky double click counts once", probe.words.joined(separator: " "), "first")
         wait(0.4); view.offer(["later"], typed: "", atOnce: false); wait(0.4); mouse(aim.0, aim.1); check("after a moment the new word counts", probe.words.last ?? "", "later")
-        view.canUndo = true; check("undo is at the end of the bar", "\(view.keys.contains { if case .undo = $0.action { let r = view.screenRect($0.rect), o = view.titleButton(.minimize); if view.buttonsInRow { return $0.rect.maxX == view.contentSize.width }; return view.compact ? r.maxX <= o.minX && r.maxX > o.minX - 4 && abs(r.midY - o.midY) < 1 : $0.rect.maxX == view.contentSize.width }; return false })", "true"); view.canUndo = false
+        view.canUndo = true; check("undo is at the end of the bar", "\(view.keys.contains { if case .undo = $0.action { let r = view.screenRect($0.rect), o = view.titleButton(.options); if view.buttonsInRow || Settings.shared[.twoLines] { return $0.rect.maxX == view.contentSize.width }; return view.compact ? r.maxX <= o.minX && r.maxX > o.minX - 4 && abs(r.midY - o.midY) < 1 : $0.rect.maxX == view.contentSize.width }; return false })", "true"); view.canUndo = false
         wait(0.4)
         // Letters next to each other
         let nearby = Controller.neighbors(Controller.currentPanel())
@@ -270,7 +270,10 @@ enum SelfTest {
             t.keyDown(code: 51, characters: "", flags: .option); check("delete word is followed", t.buffer, "jag vill ha ")
         }
         check("drag handle is clear of everything else", "\(!view.compact || !view.keys.contains { k in view.titleButtons.contains { view.screenRect(k.rect).insetBy(dx: 0.5, dy: 0.5).intersects(view.titleButton($0)) } })", "true")
-        check("panel list and title buttons", probe.other.joined(separator: " "), view.compact ? "options minimize" : "panels close minimize options")
+        check("panel list and title buttons", probe.other.joined(separator: " "), view.compact ? "options" : "panels close minimize options")
+        let dots = view.titleButton(.options); probe.other = []; mouse(dots.midX, dots.midY, hold: 0.7); check("a slow click on ••• opens the menu too", probe.other.joined(separator: " "), "options")
+        func rightClick(_ x: CGFloat, _ y: CGFloat) { view.rightMouseDown(with: NSEvent.mouseEvent(with: .rightMouseDown, location: NSPoint(x: x, y: view.bounds.height - y), modifierFlags: [], timestamp: 0, windowNumber: host.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) }
+        probe.other = []; probe.pressed = []; rightClick(letterA.0, letterA.1); check("a right-click opens the menu and presses nothing", "\(probe.other) \(probe.pressed.count)", "[\"options\"] 0")
         if let ret = view.keys.first(where: { $0.hasNotch }), let near = view.keys.first(where: { $0.rect.maxX > ret.rect.minX && $0.rect.minX < ret.rect.minX && $0.rect.minY > ret.rect.minY && $0.rect.maxY <= ret.rect.maxY + 1 }) {
             func at(_ x: CGFloat) -> NSRect? { probe.pressed = []; mouse((10 + x) * z, view.titleBar + near.rect.midY * z); return probe.pressed.first }
             check("right edge of ' is return", "\(at(near.rect.maxX - 4) == ret.rect) \(at(near.rect.maxX - 12) == ret.rect) \(at(near.rect.maxX - 14.5) == near.rect)", "true true true")
@@ -287,15 +290,84 @@ enum SelfTest {
         func dwell(_ p: NSPoint, _ from: Double, _ to: Double) -> [Double] {
             stride(from: from, through: to, by: 0.2).filter { watcher.update(mouse: p, screens: [screen, second], now: $0) }.map { ($0 * 10).rounded() / 10 }
         }
-        check("corner needs three seconds", "\(dwell(NSPoint(x: 0, y: 1117), 0, 2.8))", "[]")
+        check("corner needs a second", "\(dwell(NSPoint(x: 0, y: 1117), 0, 0.8))", "[]")
         check("corner fires once", "\(dwell(NSPoint(x: 0, y: 1117), 3, 9).count)", "1")
         _ = dwell(NSPoint(x: 500, y: 500), 10, 10)
-        check("leaving the corner starts over", "\(dwell(NSPoint(x: 2, y: 1115), 11, 13.8))", "[]")
+        check("leaving the corner starts over", "\(dwell(NSPoint(x: 2, y: 1115), 11, 11.8))", "[]")
         _ = dwell(NSPoint(x: 500, y: 500), 15, 15)
         check("corner works on a second screen", "\(dwell(NSPoint(x: 1728, y: 1279), 20, 24).count)", "1")
         let kb = NSRect(x: 5000, y: -900, width: 416, height: 252)
         let back = NSRect(origin: Controller.origin(bringing: kb, into: screen), size: kb.size)
         check("lost keyboard returns fully", "\(Controller.visiblePart(back, screens: [screen]) > 0.999)", "true")
+
+        // The minimized keyboard grows under the mouse and shrinks after it has left
+        var hw = HoverWatcher(); hw.minimized()
+        func grow(_ inside: Bool, _ from: Double, _ to: Double, busy: Bool = false) -> Bool { stride(from: from, through: to, by: 0.2).contains { hw.grows(inside: inside, busy: busy, now: $0) } }
+        func shrink(_ inside: Bool, _ from: Double, _ to: Double, busy: Bool = false) -> Bool { stride(from: from, through: to, by: 0.2).contains { hw.shrinks(inside: inside, busy: busy, now: $0) } }
+        check("a mouse left there does not open it", "\(grow(true, 0, 5))", "false")
+        check("nor does passing over it or dragging", "\(grow(false, 5, 5) || grow(true, 5.2, 5.2) || grow(false, 5.4, 5.4) || grow(true, 5.6, 7, busy: true))", "false")
+        check("resting on it opens it", "\(grow(false, 7.2, 7.2) || !grow(true, 7.4, 7.7))", "false")
+        hw.opened(); check("opened from the corner it waits for the mouse", "\(shrink(false, 7.8, 7.9) || shrink(false, 7.9, 7.95))", "false")
+        check("it stays while the mouse is there, just left or busy", "\(shrink(true, 8, 20) || shrink(false, 20.2, 23) || shrink(true, 23.2, 23.2) || shrink(false, 23.4, 26) || shrink(false, 26.2, 40, busy: true))", "false")
+        check("it shrinks three seconds after", "\(shrink(false, 41, 44.2))", "true")
+        hw.away = 10; hw.opened(); _ = shrink(true, 44.8, 44.8); check("the time can be chosen", "\(shrink(false, 45, 54.5)) \(shrink(false, 54.7, 55.5))", "false true"); hw.away = 3
+        hw.opened(); check("without the mouse it stays open", "\(shrink(false, 60, 75))", "false")
+
+        // The hotkey
+        typealias Combo = HotKey.Combo
+        check("hotkey name", "\(Combo.start.name) \(Combo(key: 96, modifiers: 0).name)", "⌃⌥K F5")
+        check("a hotkey cannot take a plain letter", "\([Combo(key: 40, modifiers: 0), Combo(key: 40, modifiers: 512), Combo(key: 40, modifiers: 2048), Combo(key: 96, modifiers: 0)].map(\.isAllowed))", "[false, false, true, true]")
+        do {
+            let suite = "io.github.friendly-keyboard.selftest.hotkeys.\(getpid())", store = UserDefaults(suiteName: suite)!; store.removePersistentDomain(forName: suite)
+            let own = Settings(defaults: store), r = HotKeyRecorder(settings: own); func now() -> String { own.hotKeys.map(\.name).joined(separator: " ") }
+            let first = now(); r.start(1); r.take(Combo(key: 6, modifiers: 0)); let refused = !r.problem.isEmpty && r.recording == 1
+            r.take(.start); let twice = !r.problem.isEmpty; r.take(Combo(key: 18, modifiers: 768))
+            check("hotkeys are recorded", "\(first) \(refused) \(twice) \(now()) \(r.recording == nil)", "⌃⌥K true true ⌃⌥K ⇧⌘1 true")
+            r.start(0); r.take(Combo(key: 40, modifiers: 256)); let changed = now(); r.start(0); r.take(Combo(key: 53, modifiers: 0)); let same = now() == changed
+            r.remove(0); let one = now(); r.remove(0); check("recorded again, cancelled and removed", "\(changed) \(same) \(one) [\(now())]", "⌘K ⇧⌘1 true ⇧⌘1 []")
+            store.removePersistentDomain(forName: suite)
+        }
+
+        // Trackpad gestures: fingers in a row that move by (dx, dy) and spread by a factor, lifted at the end
+        func fingers(_ n: Int, _ dx: Double = 0, _ dy: Double = 0, spread k: Double = 1, time: Double = 0.2) -> [TrackpadGesture] {
+            TrackpadGesture.allCases.filter { g in
+                var w = GestureWatcher(), hits = 0
+                func place(_ t: Double, _ c: Int) -> [GestureWatcher.Finger] { (0..<c).map { i in
+                    let f = 1 + (k - 1) * t, off = Double(i) - Double(n - 1) / 2
+                    return .init(id: Int32(i), x: 0.5 + dx * t + off * 0.12 * f, y: 0.5 + dy * t + (i % 2 == 0 ? 0.05 : -0.05) * f) } }
+                for c in 1...n { if w.sees(place(0, c), at: 0.01 * Double(c), wanted: g) { hits += 1 } }          // they never land at once
+                for i in 1...20 { if w.sees(place(Double(i) / 20, n), at: 0.05 + time * Double(i) / 20, wanted: g) { hits += 1 } }
+                if n > 1, w.sees(place(1, n - 1), at: 0.06 + time, wanted: g) { hits += 1 }
+                if w.sees([], at: 0.07 + time, wanted: g) { hits += 1 }
+                if hits > 1 { check("a gesture counts once", "\(hits)", "1") }
+                return hits == 1
+            }
+        }
+        check("taps", "\((1...5).map { fingers($0).map(\.rawValue).joined() })", "[\"\", \"\", \"\", \"fourTap\", \"fiveTap\"]")
+        check("resting fingers are no tap", "\(fingers(4, time: 1.5).count)", "0")
+        check("three fingers up, down and sideways", "\([fingers(3, 0, 0.3), fingers(3, 0, -0.3), fingers(3, 0.3, 0), fingers(3, 0.02, 0.06)].map { $0.map(\.rawValue).joined() })", "[\"threeUp\", \"threeDown\", \"\", \"\"]")
+        check("swipes with two or four fingers do nothing", "\(fingers(2, 0, 0.4).count + fingers(4, 0, 0.4).count + fingers(4, 0.4, 0).count)", "0")
+        check("pinch and spread", "\([fingers(4, spread: 0.5), fingers(5, spread: 0.5), fingers(4, spread: 1.6), fingers(2, spread: 0.4)].map { $0.map(\.rawValue).joined() })", "[\"pinch\", \"pinch\", \"spread\", \"\"]")
+
+        // Two-finger scrolling
+        var sc = ScrollWatcher()
+        func swipe(_ d: [CGFloat], glides: Bool = false, wheel: Bool = false) -> Int { d.enumerated().filter { sc.scrolls(by: $1, phase: wheel || glides ? [] : $0 == 0 ? .began : .changed, glides: glides) }.count }
+        check("a scroll hides once; resting fingers, gliding and a mouse wheel do not", "\([swipe([1, 5, 9, 9, 40]), swipe([1, 1, 0, 1]), swipe([30, 30], glides: true), swipe([30, 30], wheel: true), swipe([20, 3])])", "[1, 0, 0, 0, 1]")
+
+        // Settings open beside the keyboard, wherever it is
+        let kbSize = NSSize(width: 467, height: 252), vis = NSRect(x: 0, y: 79, width: 1728, height: 1005)
+        var isClear = true, small = false
+        for x in stride(from: CGFloat(0), through: 1261, by: 97) { for y in stride(from: CGFloat(79), through: 832, by: 83) {
+            let k = NSRect(origin: NSPoint(x: x, y: y), size: kbSize), f = NSWindow.frame(for: NSSize(width: 840, height: 640), least: SettingsWindow.least, beside: k, in: vis)
+            isClear = isClear && !f.intersects(k) && vis.contains(f); small = small || f.width < 640 || f.height < 360
+        } }
+        check("settings are never under the keyboard", "\(isClear) \(small)", "true false")
+        let tight = NSWindow.frame(for: NSSize(width: 840, height: 640), least: SettingsWindow.least, beside: NSRect(x: 300, y: 250, width: 467, height: 252), in: NSRect(x: 0, y: 0, width: 1024, height: 740))
+        check("on a small screen they still fit", "\(NSRect(x: 0, y: 0, width: 1024, height: 740).contains(tight))", "true")
+
+        // The small bar is faint, and goes away while the mouse is still
+        var fd = BarFader(); fd.minimized(now: 0); let p1 = NSPoint(x: 5, y: 5), p2 = NSPoint(x: 9, y: 5)
+        check("small bar is faint, gone when still, back on movement, clear when near", "\([fd.alpha(mouse: p1, near: false, now: 1), fd.alpha(mouse: p1, near: false, now: 3.9), fd.alpha(mouse: p1, near: false, now: 4.1), fd.alpha(mouse: p2, near: false, now: 9), fd.alpha(mouse: p1, near: true, now: 9.2)])", "[0.3, 0.3, 0.0, 0.3, 0.9]")
 
         // Menus stay between the Dock and the menu bar wherever the keyboard is
         let area = NSRect(x: 0, y: 90, width: 1728, height: 990), menu = NSSize(width: 300, height: 420)

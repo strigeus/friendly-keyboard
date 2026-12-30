@@ -115,7 +115,7 @@ final class KeyboardView: NSView {
     // MARK: Geometry (values measured from the built-in keyboard)
     static let titleHeight: CGFloat = 33, padding: CGFloat = 10
     var zoom: CGFloat { settings.zoom }
-    /// The title bar is merged into the suggestion bar: the move handle in the upper left corner, options and minimize on the right. Close is in the options menu.
+    /// The title bar is merged into the suggestion bar: the move handle in the upper left corner, options on the right. Close and minimize are in the options menu.
     var compact: Bool { settings[.compactTitle] && settings[.showSuggestions] }
     var titleBar: CGFloat { titleBar(zoom) }
     func titleBar(_ z: CGFloat) -> CGFloat { compact ? 8 * z : Self.titleHeight * max(1, z) }
@@ -158,12 +158,12 @@ final class KeyboardView: NSView {
     static func isFunction(_ k: Key) -> Bool { if case .key(let usb) = k.action { return KeyMap.functionActions[usb] != nil }; return false }
     /// A second click of a shaky double click must not hit what took the key's place.
     private func guardClicks() { ignoreUntil = ProcessInfo.processInfo.systemUptime + Self.reaction }
-    /// Options and minimize replace the panel button at the end of the function keys, if those are shown.
+    /// Options replaces the panel button at the end of the function keys, if those are shown.
     var buttonsInRow: Bool { compact && settings[.showFunctionKeys] }
-    private var rowPitch: CGFloat { (contentSize.width + 4) / CGFloat(PanelStore.functionRow.count + 1) }
+    private var rowPitch: CGFloat { (contentSize.width + 4) / CGFloat(PanelStore.functionRow.count) }
     private var suggestionBlock: CGFloat { settings[.showSuggestions] ? suggestionHeight * suggestionLines + (suggestionLines - 1) * 2 + 5 : 0 }
-    private var barRight: CGFloat { !compact || buttonsInRow ? 0 : settings[.twoLines] ? 38 : 76 }
-    var titleButtons: [Hit] { compact ? [.grip, .options, .minimize] : [.close, .minimize, .options] }
+    private func barRight(_ line: CGFloat) -> CGFloat { compact && !buttonsInRow && line == 0 ? 38 : 0 }
+    var titleButtons: [Hit] { compact ? [.grip, .options] : [.close, .minimize, .options] }
     var suggestionHeight: CGFloat { max(38, (12 * settings.suggestionTextScale * 1.2 + 6).rounded(.up)) }
     private var suggestionLines: CGFloat { settings[.twoLines] ? 2 : 1 }
     private var toolbarHeight: CGFloat { suggestionBlock + (settings[.showFunctionKeys] ? 40 : 0) }
@@ -188,21 +188,21 @@ final class KeyboardView: NSView {
         if settings[.showSuggestions], wordLines > 0 {
             let size = 12 * settings.suggestionTextScale
             if let notice {
-                all.append(Key(rect: NSRect(x: barLeft(0), y: 0, width: contentSize.width - barLeft(0) - barRight, height: suggestionHeight), fontSize: min(size, 16), text: notice, action: .suggestion("")))
+                all.append(Key(rect: NSRect(x: barLeft(0), y: 0, width: contentSize.width - barLeft(0) - barRight(0), height: suggestionHeight), fontSize: min(size, 16), text: notice, action: .suggestion("")))
             } else {
                 let undoWidth: CGFloat = 34
                 // Undo ends the last line, just before the buttons.
                 let undoLine: CGFloat = compact ? wordLines - 1 : 0
                 let clipboardWidth: CGFloat = showsClipboard ? undoWidth + 2 : 0
-                if showsClipboard { all.append(Key(rect: NSRect(x: contentSize.width - undoWidth - barRight, y: undoLine * (suggestionHeight + 2), width: undoWidth, height: suggestionHeight), fontSize: size, action: .typeClipboard)) }
-                if canUndo { all.append(Key(rect: NSRect(x: contentSize.width - undoWidth - barRight - clipboardWidth, y: undoLine * (suggestionHeight + 2), width: undoWidth, height: suggestionHeight), fontSize: size, action: .undo)) }
+                if showsClipboard { all.append(Key(rect: NSRect(x: contentSize.width - undoWidth - barRight(undoLine), y: undoLine * (suggestionHeight + 2), width: undoWidth, height: suggestionHeight), fontSize: size, action: .typeClipboard)) }
+                if canUndo { all.append(Key(rect: NSRect(x: contentSize.width - undoWidth - barRight(undoLine) - clipboardWidth, y: undoLine * (suggestionHeight + 2), width: undoWidth, height: suggestionHeight), fontSize: size, action: .undo)) }
                 let font = NSFont.systemFont(ofSize: size * zoom)      // letter spacing depends on the final size
                 var x: CGFloat = barLeft(0), line: CGFloat = 0
                 for s in suggestions {
                     let w = max(34, ceil((s as NSString).size(withAttributes: [.font: font]).width / zoom) + 9)
-                    func end() -> CGFloat { contentSize.width - barRight - (line == undoLine ? clipboardWidth + (canUndo ? undoWidth + 2 : 0) : 0) }
+                    func end() -> CGFloat { contentSize.width - barRight(line) - (line == undoLine ? clipboardWidth + (canUndo ? undoWidth + 2 : 0) : 0) }
                     if x + w > end() {
-                        if barLeft(1) + w > contentSize.width - barRight { continue }
+                        if barLeft(1) + w > contentSize.width - barRight(1) { continue }
                         line += 1; x = barLeft(line)
                         if line == wordLines { break }
                     }
@@ -213,7 +213,7 @@ final class KeyboardView: NSView {
         }
         if settings[.showSuggestions] {
             if functionLine {
-                let left = barLeft(suggestionLines - 1), pitch = (contentSize.width - left - barRight) / 12
+                let left = barLeft(suggestionLines - 1), pitch = (contentSize.width - left - barRight(suggestionLines - 1)) / 12
                 all += PanelStore.functionRow[1...12].enumerated().map { i, k in
                     var k = k; k.rect = NSRect(x: left + CGFloat(i) * pitch, y: (suggestionLines - 1) * (suggestionHeight + 2), width: pitch - 2, height: suggestionHeight); return k
                 }
@@ -354,19 +354,18 @@ final class KeyboardView: NSView {
                 c.fill.setFill(); NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: 4 * zoom, yRadius: 4 * zoom).fill()
             }
             let (name, size): (String, CGFloat) = switch hit {
-            case .minimize: ("minus", 19); case .grip: ("arrow.up.and.down.and.arrow.left.and.right", 24); default: ("ellipsis.circle.fill", 24)
+            case .grip: ("arrow.up.and.down.and.arrow.left.and.right", 24); default: ("ellipsis.circle.fill", 24)
             }
             drawSymbol(name, in: r, size: size * zoom, weight: .semibold, color: t.text)
         }
     }
     func titleButton(_ h: Hit) -> NSRect {
         if compact {
-            let line = suggestionHeight, two = settings[.twoLines]
-            if buttonsInRow, h == .minimize || h == .options {
-                return screenRect(NSRect(x: contentSize.width + 4 - (h == .minimize ? 2 : 1) * rowPitch, y: suggestionBlock, width: rowPitch - 4, height: 37))
+            let line = suggestionHeight
+            if buttonsInRow, h == .options {
+                return screenRect(NSRect(x: contentSize.width + 4 - rowPitch, y: suggestionBlock, width: rowPitch - 4, height: 37))
             }
             switch h {
-            case .minimize: return screenRect(NSRect(x: contentSize.width - (two ? 36 : 74), y: two ? line + 2 : 0, width: 36, height: line))
             case .grip: return screenRect(NSRect(x: 0, y: 0, width: 36, height: line))
             default: return screenRect(NSRect(x: contentSize.width - 36, y: 0, width: 36, height: line))
             }
@@ -542,7 +541,12 @@ final class KeyboardView: NSView {
     override func mouseExited(with e: NSEvent) { setHover(nil) }
 
     override func mouseDown(with e: NSEvent) { begin(e) }
-    override func rightMouseDown(with e: NSEvent) { if settings[.rightClick] { begin(e) } }
+    /// Opens the options menu at the mouse, unless right-clicks are set to press keys and there is one.
+    override func rightMouseDown(with e: NSEvent) {
+        let p = convert(e.locationInWindow, from: nil)
+        if settings[.rightClick], case .key? = hitKey(p) { return begin(e) }
+        delegate?.activity(); delegate?.optionsPressed(from: NSRect(origin: p, size: .zero))
+    }
     override func mouseDragged(with e: NSEvent) {
         setHover(hitKey(convert(e.locationInWindow, from: nil)))
     }
@@ -550,14 +554,18 @@ final class KeyboardView: NSView {
     override func mouseUp(with e: NSEvent) { end(e) }
     override func rightMouseUp(with e: NSEvent) { if settings[.rightClick] { end(e) } }
 
+    private var ignored: (area: NSRect, until: Double)?
+    func ignoreClicks(in area: NSRect, until: Double) { ignored = (area, until) }
+    func ignores(_ p: NSPoint, now: Double) -> Bool { ignored.map { now < $0.until && $0.area.contains(p) } ?? false }
     private func begin(_ e: NSEvent) {
         delegate?.activity()
+        if let w = window, ignores(w.convertPoint(toScreen: e.locationInWindow), now: ProcessInfo.processInfo.systemUptime) { return }
         guard aimedAt(convert(e.locationInWindow, from: nil)) else { return }
-        guard let hit = hitKey(convert(e.locationInWindow, from: nil)) else { window?.performDrag(with: e); return }
+        guard let hit = hitKey(convert(e.locationInWindow, from: nil)) else { window?.dragWithMouse(); return }
         redraw(hover); pressed = hit; hover = hit; redraw(hit)
         displayIfNeeded()          // show the press before doing anything else
         if hit == .grip {
-            window?.performDrag(with: e)
+            window?.dragWithMouse()
             pressed = nil; redraw(.grip)
             return
         }
